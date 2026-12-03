@@ -2,6 +2,7 @@
 // and 6-speed RPM transmission simulation across 6 distinct car classes.
 
 import { CAR_CLASSES, SPEED_TO_KMH } from './carCatalog.js';
+import { evaluateCornerGrade } from './championship.js';
 import { projectCarToTrack, sampleTrackAtS } from './trackCatalog.js';
 
 export { CAR_CLASSES, SPEED_TO_KMH };
@@ -23,58 +24,21 @@ export function createRacerState(spec, track, gridSlotIndex, isPlayer) {
   const proj = projectCarToTrack(track, x, y, sample.index);
 
   return {
-    id: spec.id,
-    spec,
-    isPlayer,
-    gridIndex: gridSlotIndex,
-    x,
-    y,
-    vx: 0,
-    vy: 0,
-    heading,
-    angularVel: 0,
-    steerInput: 0,
-    throttleInput: 0,
-    brakeInput: 0,
-    handbrake: false,
-    speed: 0,
-    speedKmh: 0,
-    rpm: 2150,
-    gear: 1,
-    slipAngle: 0,
-    bodyRoll: 0,
-    brakeGlow: 0,
-    isDrifting: false,
-    driftTimer: 0,
-    driftMultiplier: 1,
-    driftScore: 0,
-    boostCharge: 40,
-    boostActive: false,
-    boostTimer: 0,
-    slipstream: 0,
-    draftSourceCar: null,
-    scraping: false,
-    scrapeSide: 0,
-    scrapeTimer: 0,
-    trackIndex: proj.index,
-    trackS: proj.s,
-    lateral: proj.lateral,
-    progress: proj.progress,
-    lap: 1,
-    sectorMask: 0,
-    sectorTimesMs: [null, null, null],
-    sectorStartMs: 0,
-    totalDistance: slot.sOffset,
-    bestLapMs: null,
-    lapStartMs: 0,
-    lapTimes: [],
-    topSpeedKmh: 0,
-    finished: false,
-    finishTimeMs: null,
-    position: gridSlotIndex + 1,
-    aiTargetLane: slot.lateral * 0.5,
-    aiSkill: 0.935 + (gridSlotIndex % 5) * 0.014,
-    tailHistory: [],
+    id: spec.id, spec, isPlayer, gridIndex: gridSlotIndex,
+    x, y, vx: 0, vy: 0, heading, angularVel: 0,
+    steerInput: 0, throttleInput: 0, brakeInput: 0, handbrake: false,
+    speed: 0, speedKmh: 0, rpm: 2150, gear: 1, slipAngle: 0, bodyRoll: 0, brakeGlow: 0,
+    isDrifting: false, driftTimer: 0, driftMultiplier: 1, driftScore: 0,
+    boostCharge: 40, boostActive: false, boostTimer: 0, slipstream: 0, draftSourceCar: null,
+    scraping: false, scrapeSide: 0, scrapeTimer: 0,
+    trackIndex: proj.index, trackS: proj.s, lateral: proj.lateral, progress: proj.progress,
+    lap: 1, sectorMask: 0, sectorTimesMs: [null, null, null], sectorStartMs: 0,
+    totalDistance: slot.sOffset, bestLapMs: null, lapStartMs: 0, lapTimes: [], topSpeedKmh: 0,
+    finished: false, finishTimeMs: null, position: gridSlotIndex + 1,
+    aiTargetLane: slot.lateral * 0.5, aiSkill: 0.935 + (gridSlotIndex % 5) * 0.014, tailHistory: [],
+    inCornerZone: false, brakedEarlyInZone: false, scrapedInZone: false,
+    cornerGrade: 'S', cornerGradeLabel: 'EARLY BRAKE', cornerGradeTimer: 0,
+    cornerScores: [], apexMasteryPct: 94,
   };
 }
 
@@ -274,15 +238,31 @@ export function stepVehicleDynamics(car, controls, track, allCars, dt, raceActiv
   car.lateral = finalProj.lateral;
   car.progress = finalProj.progress;
 
+  // Early-braking corner mastery grading (S / A / B / C)
+  const inSteepCorner = Math.abs(finalProj.curvature) > 0.0012;
+  if (car.isPlayer) {
+    if (car.cornerGradeTimer > 0) car.cornerGradeTimer = Math.max(0, car.cornerGradeTimer - dt);
+    if (!car.inCornerZone && inSteepCorner) {
+      car.inCornerZone = true; car.brakedEarlyInZone = brake > 0.18 || handbrake || car.speedKmh < 158; car.scrapedInZone = false;
+    } else if (car.inCornerZone) {
+      if (car.scraping) car.scrapedInZone = true;
+      if (!inSteepCorner) {
+        const res = evaluateCornerGrade(car.brakedEarlyInZone, Math.min(1, car.speed / 380), car.scrapedInZone);
+        car.cornerGrade = res.grade; car.cornerGradeLabel = res.label; car.cornerGradeTimer = 2.6;
+        car.boostCharge = Math.min(100, car.boostCharge + res.boostBonus);
+        car.cornerScores.push(res.score);
+        car.apexMasteryPct = Math.round(car.cornerScores.reduce((a, b) => a + b, 0) / car.cornerScores.length);
+        car.inCornerZone = false;
+      }
+    }
+  }
+
   car.speed = Math.hypot(car.vx, car.vy);
   car.speedKmh = Math.round(car.speed * SPEED_TO_KMH);
   if (car.speedKmh > car.topSpeedKmh) car.topSpeedKmh = car.speedKmh;
-
   const velAngle = car.speed > 18 ? Math.atan2(car.vy, car.vx) : car.heading;
   car.slipAngle = car.speed > 28 ? normalizeAngle(car.heading - velAngle) : 0;
-
-  const targetRoll = Math.max(-1, Math.min(1, -car.steerInput * 0.65 - (vLateral / 240) * 0.6));
-  car.bodyRoll += (targetRoll - car.bodyRoll) * Math.min(1, dt * 10);
+  car.bodyRoll += (Math.max(-1, Math.min(1, -car.steerInput * 0.65 - (vLateral / 240) * 0.6)) - car.bodyRoll) * Math.min(1, dt * 10);
 
   const absSlip = Math.abs(car.slipAngle);
   car.isDrifting = absSlip > 0.16 && car.speedKmh > 56;
@@ -294,26 +274,17 @@ export function stepVehicleDynamics(car, controls, track, allCars, dt, raceActiv
   } else {
     car.driftTimer = Math.max(0, car.driftTimer - dt * 2.5);
     if (car.driftTimer <= 0.05) car.driftMultiplier = 1;
-    if (car.slipstream > 0.22) {
-      car.boostCharge = Math.min(100, car.boostCharge + dt * 10 * car.slipstream);
-    }
+    if (car.slipstream > 0.22) car.boostCharge = Math.min(100, car.boostCharge + dt * 10 * car.slipstream);
   }
 
   const mech = computeGearAndRpm(car.speedKmh, throttle, car.boostActive);
-  car.gear = mech.gear;
-  car.rpm += (mech.rpm - car.rpm) * Math.min(1, dt * 14);
+  car.gear = mech.gear; car.rpm += (mech.rpm - car.rpm) * Math.min(1, dt * 14);
 
-  const cos = Math.cos(car.heading);
-  const sin = Math.sin(car.heading);
-  const tailBack = spec.length * 0.46;
-  const tailHalf = spec.width * 0.34;
+  const cos = Math.cos(car.heading), sin = Math.sin(car.heading), tb = spec.length * 0.46, th = spec.width * 0.34;
   car.tailHistory.push({
-    lx: car.x - cos * tailBack - sin * tailHalf,
-    ly: car.y - sin * tailBack + cos * tailHalf,
-    rx: car.x - cos * tailBack + sin * tailHalf,
-    ry: car.y - sin * tailBack - cos * tailHalf,
-    braking: brake > 0.2 || car.isDrifting,
-    boost: car.boostActive,
+    lx: car.x - cos * tb - sin * th, ly: car.y - sin * tb + cos * th,
+    rx: car.x - cos * tb + sin * th, ry: car.y - sin * tb - cos * th,
+    braking: brake > 0.2 || car.isDrifting, boost: car.boostActive,
   });
   if (car.tailHistory.length > 18) car.tailHistory.shift();
 }
@@ -323,33 +294,15 @@ export const stepCarPhysics = stepVehicleDynamics;
 export function resolveCarCollisions(cars, vfxCallbacks = null) {
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) {
-      const a = cars[i];
-      const b = cars[j];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = 42;
+      const a = cars[i], b = cars[j], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), minDist = 42;
       if (dist > 0.001 && dist < minDist) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = (minDist - dist) * 0.52;
-        a.x -= nx * overlap;
-        a.y -= ny * overlap;
-        b.x += nx * overlap;
-        b.y += ny * overlap;
-
-        const rvx = b.vx - a.vx;
-        const rvy = b.vy - a.vy;
-        const relNorm = rvx * nx + rvy * ny;
+        const nx = dx / dist, ny = dy / dist, ov = (minDist - dist) * 0.52;
+        a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+        const relNorm = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (relNorm < 0) {
-          const impulse = -relNorm * 0.56;
-          a.vx -= nx * impulse;
-          a.vy -= ny * impulse;
-          b.vx += nx * impulse;
-          b.vy += ny * impulse;
-          if (vfxCallbacks?.onCarBump && Math.abs(relNorm) > 45) {
-            vfxCallbacks.onCarBump((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
-          }
+          const imp = -relNorm * 0.56;
+          a.vx -= nx * imp; a.vy -= ny * imp; b.vx += nx * imp; b.vy += ny * imp;
+          if (vfxCallbacks?.onCarBump && Math.abs(relNorm) > 45) vfxCallbacks.onCarBump((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
         }
       }
     }
