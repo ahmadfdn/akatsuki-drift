@@ -1,0 +1,26 @@
+{
+  "width": 1280,
+  "height": 720,
+  "shots": [
+    {
+      "id": "01_midnight_hairpin_drift",
+      "file": "screenshots/01_midnight_hairpin_drift.jpg",
+      "label": "Hero Shot — Midnight Kiri-no-Mine Pass Hairpin Drift, Pop-Up Headlight Cones, Tire Smoke & Guardrail Sparks"
+    },
+    {
+      "id": "02_start_grid_launch",
+      "file": "screenshots/02_start_grid_launch.jpg",
+      "label": "Electric Race Start — Golden-Hour Sakura Ridge Circuit Start/Finish Gantry, Green GO! Lights & 4-Car Grid Launch"
+    },
+    {
+      "id": "03_harbor_slipstream_overtake",
+      "file": "screenshots/03_harbor_slipstream_overtake.jpg",
+      "label": "High-Speed Coastal Overtake — Twilight Harbor Expressway Turbo Boost Flames, Speedlines & Moonlit Water"
+    },
+    {
+      "id": "04_photo_finish_victory",
+      "file": "screenshots/04_photo_finish_victory.jpg",
+      "label": "Photo-Finish Victory — Checkered Finish Line Gantry, Fireworks & Race Complete Standings Card"
+    }
+  ]
+}

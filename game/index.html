@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKATSUKI DRIFT — Touge Midnight Racing</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #070b14;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #121b2e 0%, #060911 100%);
+    }
+    #raceCanvas {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      display: block;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      background: #080e1c;
+    }
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="raceCanvas" width="1280" height="720" aria-label="AKATSUKI DRIFT Racing Canvas"></canvas>
+  </main>
+  <script type="module" src="./src/raceEngine.js"></script>
+</body>
+</html>
