@@ -1,39 +1,25 @@
-// carRenderer.js — Six unmistakable 2.5D hand-inked car silhouettes
-// (hatch860, widebodyGT, speedsterRX, rallyRS, openWheelF1, enduranceLM)
-// with glowing pop-up headlights, brake-disc glow, and luminous tail-light ribbons.
+// carRenderer.js — Eight unmistakable 2.5D hand-inked car silhouettes with pop-up headlights,
+// glowing ceramic brake discs, gutter rail-lock glow, and luminous tail-light ribbons.
 
+import { rRect } from './worldLandmarks.js';
 const INK = '#10141f';
 
-function rRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w * 0.5, h * 0.5);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y); ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad); ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y); ctx.closePath();
-}
-
 export function drawHeadlightCones(ctx, cars, track) {
-  const isNight = track.theme === 'midnight', isTwi = track.theme === 'twilight-harbor';
-  if (!isNight && !isTwi) return;
+  const isN = track.theme === 'midnight', isT = track.theme === 'twilight-harbor';
+  if (!isN && !isT) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const car of cars) {
-    const spec = car.spec, coneLen = car.isPlayer ? (isNight ? 335 : 250) : (isNight ? 240 : 175), sw = car.isPlayer ? 96 : 70;
+    const sp = car.spec, cL = car.isPlayer ? (isN ? 335 : 250) : (isN ? 240 : 175), sw = car.isPlayer ? 96 : 70;
     ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.heading);
-    const ys = spec.bodyStyle === 'rallyRS' ? [-spec.width * 0.34, -spec.width * 0.14, spec.width * 0.14, spec.width * 0.34] : [-spec.width * 0.31, spec.width * 0.31];
+    const ys = sp.bodyStyle === 'rallyRS' ? [-sp.width * 0.34, -sp.width * 0.14, sp.width * 0.14, sp.width * 0.34] : [-sp.width * 0.31, sp.width * 0.31];
     for (const sy of ys) {
-      const sx = spec.length * 0.44, g = ctx.createLinearGradient(sx, sy, sx + coneLen, sy);
-      if (car.isPlayer || spec.bodyStyle === 'rallyRS') {
-        g.addColorStop(0, isNight ? 'rgba(255,244,198,0.52)' : 'rgba(255,238,188,0.34)');
-        g.addColorStop(0.45, isNight ? 'rgba(255,212,126,0.22)' : 'rgba(255,206,122,0.12)');
-        g.addColorStop(1, 'rgba(255,196,100,0)');
+      const sx = sp.length * 0.44, g = ctx.createLinearGradient(sx, sy, sx + cL, sy);
+      if (car.isPlayer || sp.bodyStyle === 'rallyRS') {
+        g.addColorStop(0, isN ? 'rgba(255,244,198,0.52)' : 'rgba(255,238,188,0.34)'); g.addColorStop(0.45, isN ? 'rgba(255,212,126,0.22)' : 'rgba(255,206,122,0.12)'); g.addColorStop(1, 'rgba(255,196,100,0)');
       } else {
-        g.addColorStop(0, isNight ? 'rgba(222,242,255,0.4)' : 'rgba(222,242,255,0.24)');
-        g.addColorStop(0.5, isNight ? 'rgba(176,216,255,0.14)' : 'rgba(176,216,255,0.08)');
-        g.addColorStop(1, 'rgba(160,200,255,0)');
+        g.addColorStop(0, isN ? 'rgba(222,242,255,0.4)' : 'rgba(222,242,255,0.24)'); g.addColorStop(0.5, isN ? 'rgba(176,216,255,0.14)' : 'rgba(176,216,255,0.08)'); g.addColorStop(1, 'rgba(160,200,255,0)');
       }
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(sx, sy - 3.5); ctx.lineTo(sx + coneLen, sy - sw * 0.48); ctx.lineTo(sx + coneLen, sy + sw * 0.48); ctx.lineTo(sx, sy + 3.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, sy - 3.5); ctx.lineTo(sx + cL, sy - sw * 0.48); ctx.lineTo(sx + cL, sy + sw * 0.48); ctx.lineTo(sx, sy + 3.5); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
   }
@@ -41,19 +27,15 @@ export function drawHeadlightCones(ctx, cars, track) {
 }
 
 export function drawTailLightRibbons(ctx, cars, track) {
-  const isDark = track.theme !== 'golden-hour';
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (isDark) ctx.globalCompositeOperation = 'lighter';
+  const isD = track.theme !== 'golden-hour';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; if (isD) ctx.globalCompositeOperation = 'lighter';
   for (const car of cars) {
-    const hist = car.tailHistory;
-    if (!hist || hist.length < 2) continue;
-    for (let i = 1; i < hist.length; i++) {
-      const a = hist[i - 1], b = hist[i], frac = i / hist.length;
-      if (Math.hypot(b.lx - a.lx, b.ly - a.ly) > 72) continue;
-      const intense = b.braking || car.isDrifting;
-      const alpha = Math.min(0.94, (isDark ? 0.58 : 0.28) * frac * (intense ? 1.38 : 0.85));
-      ctx.strokeStyle = b.boost ? `rgba(255,174,62,${alpha.toFixed(3)})` : `rgba(255,34,54,${alpha.toFixed(3)})`;
-      ctx.lineWidth = (intense ? 6.4 : 4.0) * (0.45 + frac * 0.65);
+    const h = car.tailHistory; if (!h || h.length < 2) continue;
+    for (let i = 1; i < h.length; i++) {
+      const a = h[i - 1], b = h[i], f = i / h.length; if (Math.hypot(b.lx - a.lx, b.ly - a.ly) > 72) continue;
+      const hi = b.braking || car.isDrifting, al = Math.min(0.94, (isD ? 0.58 : 0.28) * f * (hi ? 1.38 : 0.85));
+      ctx.strokeStyle = b.boost ? `rgba(255,174,62,${al.toFixed(3)})` : `rgba(255,34,54,${al.toFixed(3)})`;
+      ctx.lineWidth = (hi ? 6.4 : 4.0) * (0.45 + f * 0.65);
       ctx.beginPath(); ctx.moveTo(a.lx, a.ly); ctx.lineTo(b.lx, b.ly); ctx.moveTo(a.rx, a.ry); ctx.lineTo(b.rx, b.ry); ctx.stroke();
     }
   }
@@ -139,11 +121,37 @@ export function drawCar25D(ctx, car, upX, upY, track) {
     ctx.beginPath(); ctx.moveTo(hL + 5, -3.5); ctx.lineTo(hL + 5, 3.5); ctx.lineTo(hL * 0.2, hW * 0.56); ctx.lineTo(-hL * 0.65, hW * 0.52);
     ctx.lineTo(-hL + 3, hW * 0.26); ctx.lineTo(-hL + 3, -hW * 0.26); ctx.lineTo(-hL * 0.65, -hW * 0.52); ctx.lineTo(hL * 0.2, -hW * 0.56); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#151b24'; ctx.fillRect(-hL - 3, -hW * 0.78, 9, W * 0.78); ctx.strokeRect(-hL - 3, -hW * 0.78, 9, W * 0.78);
+  } else if (spec.bodyStyle === 'keiTurbo') {
+    ctx.fillStyle = spec.primaryColor; rRect(ctx, -hL, -hW, L, W, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = spec.secondaryColor; ctx.fillRect(-hL + 4, -hW + 2, L - 8, 4.5); ctx.fillRect(-hL + 4, hW - 6.5, L - 8, 4.5);
+    ctx.fillStyle = '#fff5c0'; ctx.fillRect(hL - 4.5, -hW + 3, 5, 6); ctx.fillRect(hL - 4.5, hW - 9, 5, 6);
+  } else if (spec.bodyStyle === 'hyperEV') {
+    ctx.fillStyle = spec.primaryColor;
+    ctx.beginPath(); ctx.moveTo(hL + 3, 0); ctx.lineTo(hL * 0.55, hW); ctx.lineTo(-hL, hW * 0.92);
+    ctx.lineTo(-hL, -hW * 0.92); ctx.lineTo(hL * 0.55, -hW); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = spec.accentColor; ctx.fillRect(-hL + 3, -hW + 3, L * 0.52, 3.2); ctx.fillRect(-hL + 3, hW - 6.2, L * 0.52, 3.2);
+    ctx.fillStyle = '#131d2c'; ctx.fillRect(-hL - 2, -hW - 1, 7, W * 0.36); ctx.fillRect(-hL - 2, hW - W * 0.36 + 1, 7, W * 0.36);
   } else {
     ctx.fillStyle = spec.primaryColor; rRect(ctx, -hL, -hW, L, W, 12); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#161b26'; ctx.fillRect(hL - 4, -hW + 2, 6, W - 4);
     ctx.fillStyle = spec.secondaryColor; ctx.fillRect(-hL + 4, -hW + 3, L - 10, 4.5); ctx.fillRect(-hL + 4, hW - 7.5, L - 10, 4.5);
     ctx.fillStyle = '#161b26'; ctx.fillRect(-hL - 2, -hW - 1, 8, W + 2); ctx.strokeRect(-hL - 2, -hW - 1, 8, W + 2);
+  }
+
+  if (car.brakeGlow > 0.35 || car.rotorHeat > 0.35) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(255,96,24,${Math.max(car.brakeGlow, car.rotorHeat).toFixed(2)})`;
+    for (const wx of [hL * 0.52, -hL * 0.52]) {
+      ctx.beginPath(); ctx.arc(wx, -hW + 1, 4.8, 0, Math.PI * 2); ctx.arc(wx, hW - 1, 4.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (car.gutterHooked) {
+    const gs = car.gutterSide || 1;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(116,242,255,0.9)'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(-hL * 0.72, gs * (hW + 2.5)); ctx.lineTo(hL * 0.72, gs * (hW + 2.5)); ctx.stroke();
+    ctx.restore();
   }
 
   if (!spec.hasPopUpHeadlights && spec.bodyStyle !== 'rallyRS' && !isF1) {
